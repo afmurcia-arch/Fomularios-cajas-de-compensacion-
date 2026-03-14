@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GestorDoc — Llenado Inteligente de Formularios</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --border: #2a2d38;
+    --accent: #e8c547;
+    --accent2: #4f8ef7;
+    --text: #e8eaf0;
+    --muted: #7a7f96;
+    --danger: #f05252;
+    --success: #3ecf8e;
+    --radius: 10px;
+    --font-display: 'DM Serif Display', serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 40px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo-mark {
+    width: 34px; height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display);
+    font-size: 18px;
+    color: #0e0f13;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+  header h1 span { color: var(--accent); }
+  .header-badge {
+    margin-left: auto;
+    font-size: 11px;
+    background: rgba(78,142,247,0.12);
+    color: var(--accent2);
+    border: 1px solid rgba(78,142,247,0.3);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+
+  /* STEPPER */
+  .stepper-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .step {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 500;
+    color: var(--muted);
+    transition: color .3s;
+    white-space: nowrap;
+  }
+  .step.active { color: var(--accent); }
+  .step.done { color: var(--success); }
+  .step-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+    transition: all .3s;
+  }
+  .step.active .step-num { background: var(--accent); color: #0e0f13; border-color: var(--accent); }
+  .step.done .step-num { background: var(--success); color: #0e0f13; border-color: var(--success); }
+  .step-line { flex: 1; height: 1px; background: var(--border); margin: 0 12px; min-width: 20px; }
+
+  /* MAIN LAYOUT */
+  .app-wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 36px 40px 80px;
+  }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  .section-subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  /* TRAMITE CARDS */
+  .tramite-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+  .tramite-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 18px;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .tramite-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .25s ease;
+  }
+  .tramite-card:hover { border-color: rgba(232,197,71,.4); transform: translateY(-2px); }
+  .tramite-card:hover::before { transform: scaleX(1); }
+  .tramite-card.selected { border-color: var(--accent); background: rgba(232,197,71,.06); }
+  .tramite-card.selected::before { transform: scaleX(1); }
+  .tramite-icon { font-size: 26px; margin-bottom: 10px; }
+  .tramite-card h3 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .tramite-card p { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .tramite-entity {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--accent2);
+    background: rgba(79,142,247,.1);
+    padding: 2px 7px; border-radius: 4px;
+  }
+
+  /* FORM */
+  .form-panel { display: none; animation: fadeUp .3s ease; }
+  .form-panel.visible { display: block; }
+  .preview-panel { display: none; animation: fadeUp .3s ease; }
+  .preview-panel.visible { display: block; }
+  .download-panel { display: none; text-align: center; padding: 60px 20px; animation: fadeUp .4s ease; }
+  .download-panel.visible { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .form-grid .span-2 { grid-column: span 2; }
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid .span-2 { grid-column: span 1; }
+    .stepper-bar { padding: 14px 16px; }
+    .app-wrap { padding: 24px 16px 60px; }
+    header { padding: 14px 16px; }
+    .step span.step-label { display: none; }
+  }
+
+  .field-group { display: flex; flex-direction: column; gap: 6px; }
+  .field-group label {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--muted);
+  }
+  .field-group label .req { color: var(--accent); margin-left: 2px; }
+
+  input[type="text"], input[type="date"], input[type="email"], input[type="tel"],
+  select, textarea {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(232,197,71,.12);
+  }
+  select { cursor: pointer; }
+  select option { background: var(--surface2); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .radio-group { display: flex; gap: 12px; flex-wrap: wrap; }
+  .radio-opt {
+    display: flex; align-items: center; gap: 6px;
+    cursor: pointer; font-size: 13px;
+    padding: 8px 14px;
+    border-radius: 7px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    transition: all .2s;
+    user-select: none;
+  }
+  .radio-opt input[type="radio"] { display: none; }
+  .radio-opt.checked { border-color: var(--accent); background: rgba(232,197,71,.07); color: var(--accent); }
+  .radio-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all .2s;
+  }
+  .radio-opt.checked .radio-dot { border-color: var(--accent); }
+  .radio-opt.checked .radio-dot::after {
+    content: ''; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--accent);
+  }
+
+  .section-divider {
+    grid-column: span 2;
+    border: none; border-top: 1px solid var(--border);
+    margin: 6px 0; position: relative;
+  }
+  .section-divider span {
+    position: absolute; left: 0; top: -10px;
+    background: var(--bg); padding-right: 10px;
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 20px; border-radius: 8px;
+    font-family: var(--font-body); font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; transition: all .2s; letter-spacing: 0.2px;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--accent); color: #0e0f13; }
+  .btn-primary:hover { background: #f0d060; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(232,197,71,.3); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-success { background: var(--success); color: #0e0f13; }
+  .btn-success:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+  .action-bar {
+    display: flex; gap: 10px; align-items: center;
+    margin-top: 28px; padding-top: 20px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  /* PREVIEW TABLE */
+  .preview-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden; margin-bottom: 20px;
+  }
+  .preview-header {
+    padding: 14px 20px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .preview-header h3 { font-family: var(--font-display); font-size: 16px; color: var(--text); }
+  .preview-doc-badge {
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 3px 9px; border-radius: 4px;
+    background: rgba(232,197,71,.12); color: var(--accent);
+  }
+  .preview-table { width: 100%; border-collapse: collapse; }
+  .preview-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  .preview-table td { padding: 10px 20px; font-size: 13px; }
+  .preview-table td:first-child {
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px; width: 38%;
+  }
+  .preview-table td:last-child { color: var(--text); font-weight: 500; }
+
+  /* DOWNLOAD */
+  .download-icon {
+    width: 72px; height: 72px;
+    background: rgba(62,207,142,.12);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; margin: 0 auto 20px;
+    border: 2px solid rgba(62,207,142,.3);
+  }
+  .download-panel h2 { font-family: var(--font-display); font-size: 28px; margin-bottom: 8px; }
+  .download-panel p { color: var(--muted); margin-bottom: 28px; max-width: 400px; margin-left: auto; margin-right: auto; }
+  .download-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* TOAST */
+  .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--surface); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    padding: 12px 18px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: slideIn .3s ease; max-width: 320px;
+  }
+  .toast.error { border-left-color: var(--danger); }
+  .toast.success { border-left-color: var(--success); }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* LOADING */
+  .loading-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(14,15,19,.8); z-index: 9998;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px; backdrop-filter: blur(4px);
+  }
+  .loading-overlay.active { display: flex; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: var(--muted); font-size: 13px; }
+
+  /* INFO BOX */
+  .info-box {
+    background: rgba(79,142,247,.07); border: 1px solid rgba(79,142,247,.25);
+    border-radius: 8px; padding: 12px 16px; font-size: 12px;
+    color: var(--accent2); margin-bottom: 24px; display: flex; gap: 8px;
+  }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 10px;
+    padding: 28px; text-align: center; cursor: pointer;
+    transition: all .2s; background: var(--surface2); position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(232,197,71,.04); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone p { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .upload-zone .upload-icon { font-size: 28px; margin-bottom: 8px; }
+  .upload-name { font-size: 13px; font-weight: 600; color: var(--success); margin-top: 8px; }
+
+  /* JSON VIEWER */
+  .json-toggle { margin-top: 24px; }
+  .json-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; font-size: 11px;
+    font-family: 'Courier New', monospace; color: #9bb3d0;
+    overflow-x: auto; max-height: 320px; overflow-y: auto;
+    display: none; margin-top: 12px;
+    white-space: pre;
+  }
+  .json-box.visible { display: block; }
+  .json-key { color: var(--accent); }
+  .json-str { color: var(--success); }
+  .json-num { color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Procesando...</div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<header>
+  <div class="logo-mark">G</div>
+  <h1>Gestor<span>Doc</span></h1>
+  <span class="header-badge">pdf-lib.js · Sin servidor</span>
+</header>
+
+<div class="stepper-bar">
+  <div class="step active" id="step1"><div class="step-num">1</div> <span class="step-label">Trámite</span></div>
+  <div class="step-line"></div>
+  <div class="step" id="step2"><div class="step-num">2</div> <span class="step-label">Datos</span></div>
+  <div class="step-line"></div>
+  <div class="step" id="step3"><div class="step-num">3</div> <span class="step-label">Revisar</span></div>
+  <div class="step-line"></div>
+  <div class="step" id="step4"><div class="step-num">4</div> <span class="step-label">Descargar</span></div>
+</div>
+
+<div class="app-wrap">
+
+  <!-- STEP 1 -->
+  <div id="panelStep1">
+    <div class="section-title">¿Qué trámite deseas procesar?</div>
+    <div class="section-subtitle">Selecciona el formulario correspondiente a tu necesidad de subsidio o declaración.</div>
+    <div class="tramite-grid" id="tramiteGrid"></div>
+
+    <div class="info-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span><strong>Modo plantilla propia:</strong> Carga tu PDF base y la aplicación inyectará los datos según las coordenadas X,Y definidas en el JSON de mapeo de cada trámite. Sin servidor, 100% en el navegador.</span>
+    </div>
+
+    <div class="field-group" style="max-width:460px;margin-bottom:24px">
+      <label>📁 Cargar PDF Plantilla personalizada <span style="color:var(--muted);font-weight:400;text-transform:none;font-size:11px">(opcional — si no cargas uno se genera un PDF formateado)</span></label>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" accept="application/pdf" id="pdfUpload" />
+        <div class="upload-icon">📄</div>
+        <strong style="font-size:13px">Arrastra tu PDF aquí o haz clic para seleccionar</strong>
+        <p>Se usará como plantilla base. Los datos se inyectan en las coordenadas del JSON.</p>
+        <div class="upload-name" id="uploadName" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="json-toggle">
+      <button class="btn btn-secondary" onclick="toggleJson()" id="jsonToggleBtn">{ } Ver JSON de configuración</button>
+      <div class="json-box" id="jsonBox"></div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="goStep2()">Continuar →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="form-panel" id="panelStep2">
+    <div class="section-title" id="formTitle">Diligenciar Formulario</div>
+    <div class="section-subtitle" id="formSubtitle">Completa los campos requeridos</div>
+    <div class="form-grid" id="dynamicForm"></div>
+    <div class="action-bar">
+      <button class="btn btn-secondary" onclick="goStep(1)">← Volver</button>
+      <button class="btn btn-primary" onclick="goStep3()">Revisar datos →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="preview-panel" id="panelStep3">
+    <div class="section-title">Revisa tu información</div>
+    <div class="section-subtitle">Verifica que todo sea correcto antes de generar el PDF.</div>
+    <div class="preview-card">
+      <div class="preview-header">
+        <h3 id="previewTitle">—</h3>
+        <div class="preview-doc-badge" id="previewBadge">—</div>
+      </div>
+      <table class="preview-table" id="previewTable"></table>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-secondary" onclick="goStep(2)">← Editar datos</button>
+      <button class="btn btn-primary" onclick="generatePDF()">⚙ Generar PDF</button>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="download-panel" id="panelStep4">
+    <div class="download-icon">✅</div>
+    <h2>¡PDF Generado!</h2>
+    <p>Tu documento fue procesado correctamente. Los datos fueron inyectados en el PDF según el mapeo de coordenadas configurado.</p>
+    <div class="download-actions">
+      <a id="downloadLink" class="btn btn-success" href="#" download="documento.pdf">⬇ Descargar PDF</a>
+      <button class="btn btn-secondary" onclick="restart()">🔄 Nuevo trámite</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  UTILIDAD: fecha del día en formato DD/MM/YYYY (Colombia)
+// ═══════════════════════════════════════════════════════════════
+function fechaHoy() {
+  const hoy = new Date();
+  const dd   = String(hoy.getDate()).padStart(2,'0');
+  const mm   = String(hoy.getMonth()+1).padStart(2,'0');
+  const yyyy = hoy.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  JSON DE CONFIGURACIÓN
+//  Tipos de campo especiales:
+//    autoFecha  → se llena con la fecha del día automáticamente (no aparece en el form)
+//    fixedValue → valor fijo siempre inyectado (no aparece en el form)
+//    xMarca     → inyecta una "X" en esa coordenada según condición booleana
+// ═══════════════════════════════════════════════════════════════
+const TRAMITES_CONFIG = {
+
+  // ──────────────────────────────────────────────────────────
+  //  COLSUBSIDIO — Ajuste / Reajuste SFV  (GS.FC.238 v9)
+  //  Sistema de coordenadas: origen abajo-izquierda de la página
+  // ──────────────────────────────────────────────────────────
+  colsubsidio_ajuste: {
+    id: "colsubsidio_ajuste",
+    nombre: "Ajuste / Reajuste SFV",
+    descripcion: "Solicitud de ajuste o reajuste al valor del subsidio familiar de vivienda.",
+    entidad: "Colsubsidio",
+    icono: "🏠",
+    pdfNombre: "GestorDoc_Ajuste_Colsubsidio.pdf",
+    campos: [
+      // autoFecha → no se muestra en el formulario, se inyecta sola
+      { id:"_fechaAuto",    tipo:"autoFecha" },
+      // La "X" de autorización de datos siempre se marca → fixedMarca
+      { id:"_xAutoriza",    tipo:"fixedMarca" },
+
+      { id:"sep1",          tipo:"divider", label:"Datos del titular" },
+      { id:"nombres",       label:"Nombres y Apellidos (Titular)",      tipo:"text",  requerido:true,  placeholder:"Ej. María Fernanda García López", col:"span2" },
+      { id:"cedula",        label:"N° de Cédula (Titular)",             tipo:"text",  requerido:true,  placeholder:"Ej. 1020304050" },
+      { id:"celular",       label:"N° Celular",                         tipo:"tel",   requerido:true,  placeholder:"Ej. 3101234567" },
+      { id:"correo",        label:"Correo electrónico",                 tipo:"email", requerido:true,  placeholder:"ejemplo@correo.com", col:"span2" },
+
+      { id:"sep2",          tipo:"divider", label:"Beneficiario mayor de edad (opcional)" },
+      { id:"nombres_benef", label:"Nombres y Apellidos — Beneficiario", tipo:"text",  requerido:false, placeholder:"Dejar en blanco si no aplica", col:"span2" },
+      { id:"cedula_benef",  label:"N° Identificación — Beneficiario",   tipo:"text",  requerido:false },
+
+      { id:"sep3",          tipo:"divider", label:"Modalidad de ajuste" },
+      { id:"modalidad",     label:"Modalidad",                          tipo:"radio", requerido:true,  col:"span2",
+        opciones:[{val:"primera", label:"Primer ajuste"},{val:"segunda", label:"Segundo ajuste (último)"}] },
+
+      { id:"obs",           label:"Observaciones",                      tipo:"textarea", requerido:false, col:"span2", placeholder:"Información adicional..." }
+    ],
+    mapeo: [
+      // ── PÁGINA 1 (índice 0): solo la fecha ──
+      { campoId:"_fechaAuto",    pagina:0, x:85.5,  y:128.5, fontSize:9,  tipo:"autoFecha" },
+
+      // ── PÁGINA 2 (índice 1): todos los demás campos ──
+      // "X" fija de autorización de datos → (123, 287)
+      { campoId:"_xAutoriza",    pagina:1, x:123,   y:287,   fontSize:10, tipo:"fixedMarca", valor:"X" },
+      // Datos del titular
+      { campoId:"nombres",       pagina:1, x:62.5,  y:429,   fontSize:9 },
+      { campoId:"cedula",        pagina:1, x:312,   y:430.5, fontSize:9 },
+      { campoId:"nombres_benef", pagina:1, x:62.5,  y:489.5, fontSize:9 },
+      { campoId:"cedula_benef",  pagina:1, x:312,   y:489.5, fontSize:9 },
+      { campoId:"celular",       pagina:1, x:158,   y:523,   fontSize:9 },
+      { campoId:"correo",        pagina:1, x:164,   y:542,   fontSize:9 },
+      // Modalidad: X según selección → primera (158,594) | segunda (158,607.5)
+      { campoId:"modalidad",     pagina:1, x:158,   y:594,   fontSize:10, tipo:"xCondicional",
+        condicion:"primera", xAlt:158, yAlt:607.5 }
+    ]
+  },
+
+  // ──────────────────────────────────────────────────────────
+  //  CAFAM — Solicitud de Ajuste Subsidio de Vivienda
+  // ──────────────────────────────────────────────────────────
+  cafam_ajuste: {
+    id: "cafam_ajuste",
+    nombre: "Ajuste Subsidio CAFAM",
+    descripcion: "Solicitud de ajuste y actualización del subsidio de vivienda asignado por CAFAM.",
+    entidad: "CAFAM",
+    icono: "📋",
+    pdfNombre: "GestorDoc_Ajuste_CAFAM.pdf",
+    campos: [
+      // Fecha automática → no visible en form
+      { id:"_fechaAuto",     tipo:"autoFecha" },
+      // Constructora siempre fija "CUSEZAR S.A."
+      { id:"_constructora",  tipo:"fixedMarca" },
+
+      { id:"sep1",           tipo:"divider", label:"Datos del titular" },
+      { id:"nombres1",       label:"Nombres y Apellidos (Titular)", tipo:"text",  requerido:true, placeholder:"Nombre completo", col:"span2" },
+      { id:"cc1",            label:"N° de Cédula",                  tipo:"text",  requerido:true, placeholder:"Ej. 1020304050" },
+      { id:"telefono1",      label:"Teléfono",                      tipo:"tel",   requerido:true, placeholder:"Ej. 3101234567" },
+      { id:"direccion1",     label:"Dirección",                     tipo:"text",  requerido:true, placeholder:"Ej. Calle 80 # 10-20" },
+      { id:"email1",         label:"Correo electrónico",            tipo:"email", requerido:true, placeholder:"ejemplo@correo.com", col:"span2" },
+
+      { id:"sep2",           tipo:"divider", label:"Fecha de escrituración" },
+      { id:"fecha_escritura",label:"Fecha prevista de escritura",   tipo:"date",  requerido:true, col:"span2" }
+    ],
+    mapeo: [
+      // Fecha automática → (386, 18.5) página 1 (índice 0)
+      { campoId:"_fechaAuto",     pagina:0, x:386,   y:18.5,  fontSize:8,  tipo:"autoFecha" },
+      // Constructora fija "CUSEZAR S.A." → (230, 462)
+      { campoId:"_constructora",  pagina:0, x:230,   y:462,   fontSize:9,  tipo:"fixedMarca", valor:"CUSEZAR S.A." },
+      // Fecha de escrituración → (417, 438)
+      { campoId:"fecha_escritura",pagina:0, x:417,   y:438,   fontSize:9 },
+      // Datos del titular
+      { campoId:"nombres1",       pagina:0, x:177,   y:611,   fontSize:9 },
+      { campoId:"cc1",            pagina:0, x:14,    y:622.5, fontSize:9 },
+      { campoId:"telefono1",      pagina:0, x:130,   y:632.5, fontSize:9 },
+      { campoId:"direccion1",     pagina:0, x:131.5, y:644,   fontSize:9 },
+      { campoId:"email1",         pagina:0, x:118.5, y:656.5, fontSize:9 }
+    ]
+  },
+
+  // ──────────────────────────────────────────────────────────
+  //  COLSUBSIDIO — Declaración Condición Especial  (GS.FC.296 v4)
+  // ──────────────────────────────────────────────────────────
+  colsubsidio_condicion: {
+    id: "colsubsidio_condicion",
+    nombre: "Declaración Condición Especial",
+    descripcion: "Formato de declaración condición especial (madre/padre cabeza de hogar) SFV.",
+    entidad: "Colsubsidio",
+    icono: "👨‍👩‍👧",
+    pdfNombre: "GestorDoc_CondicionEspecial.pdf",
+    campos: [
+      // Fecha automática → no visible en form
+      { id:"_fechaAuto", tipo:"autoFecha" },
+
+      { id:"sep1",     tipo:"divider", label:"Afiliado titular" },
+      { id:"nombre1",  label:"Apellidos y Nombres completos (Afiliado)", tipo:"text", requerido:true, col:"span2" },
+      { id:"cedula1",  label:"N° de Cédula (Afiliado)",                 tipo:"text", requerido:true },
+      { id:"condicion",label:"¿Cumple condición madre/padre cabeza de hogar?", tipo:"radio", requerido:true,
+        opciones:[{val:"SI", label:"SÍ cumple"},{val:"NO", label:"NO cumple"}] },
+
+      { id:"sep2",     tipo:"divider", label:"Integrantes mayores de edad del hogar" },
+      { id:"nombre2",  label:"Integrante 2 — Nombres completos", tipo:"text",     requerido:false, col:"span2" },
+      { id:"cedula2",  label:"Cédula — Integrante 2",            tipo:"text",     requerido:false },
+      { id:"nombre3",  label:"Integrante 3 — Nombres completos", tipo:"text",     requerido:false, col:"span2" },
+      { id:"cedula3",  label:"Cédula — Integrante 3",            tipo:"text",     requerido:false },
+      { id:"nombre4",  label:"Integrante 4 — Nombres completos", tipo:"text",     requerido:false, col:"span2" },
+      { id:"cedula4",  label:"Cédula — Integrante 4",            tipo:"text",     requerido:false },
+      { id:"obs",      label:"Observaciones",                    tipo:"textarea", requerido:false, col:"span2" }
+    ],
+    mapeo: [
+      // Fecha automática del día → (82, 133)
+      { campoId:"_fechaAuto", pagina:0, x:82,    y:133,   fontSize:9, tipo:"autoFecha" },
+      // Condición especial: SI → (366.5, 486)  |  NO → (411.5, 381.5)  → xCondicional
+      { campoId:"condicion",  pagina:0, x:366.5, y:486,   fontSize:10, tipo:"xCondicional",
+        condicion:"SI", xAlt:411.5, yAlt:381.5 },
+      // Afiliado titular
+      { campoId:"nombre1",    pagina:0, x:77.5,  y:486,   fontSize:9 },
+      { campoId:"cedula1",    pagina:0, x:317.5, y:486.5, fontSize:9 }
+      // Nota: los integrantes 2,3,4 se agregan cuando tengas sus coordenadas exactas
+    ]
+  }
+
+  // ── CÓMO AGREGAR MÁS TRÁMITES ──────────────────────────────
+  // 1. Copia uno de los bloques de arriba como plantilla
+  // 2. Ajusta: id, nombre, descripcion, entidad, icono, pdfNombre
+  // 3. Define campos (tipos: text, date, email, tel, radio, textarea, autoFecha, fixedMarca)
+  // 4. Calibra las coordenadas X,Y en Adobe: Tools > Show Inspector
+  //    (origen 0,0 = esquina inferior-izquierda de la página)
+  // ──────────────────────────────────────────────────────────
+};
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let state = {
+  currentStep: 1,
+  selectedTramite: null,
+  formData: {},
+  customPdfBytes: null,
+  customPdfName: null
+};
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+function init() {
+  renderCards();
+  setupUpload();
+  renderJsonBox();
+  goStep(1);
+}
+
+function renderCards() {
+  const grid = document.getElementById('tramiteGrid');
+  grid.innerHTML = '';
+  Object.values(TRAMITES_CONFIG).forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'tramite-card';
+    card.dataset.id = t.id;
+    card.innerHTML = `
+      <div class="tramite-icon">${t.icono}</div>
+      <h3>${t.nombre}</h3>
+      <p>${t.descripcion}</p>
+      <span class="tramite-entity">${t.entidad}</span>
+    `;
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.tramite-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      state.selectedTramite = t.id;
+    });
+    grid.appendChild(card);
+  });
+}
+
+function setupUpload() {
+  const upInput = document.getElementById('pdfUpload');
+  const upZone  = document.getElementById('uploadZone');
+  upInput.addEventListener('change', e => { if (e.target.files[0]) handlePDFUpload(e.target.files[0]); });
+  upZone.addEventListener('dragover',  e => { e.preventDefault(); upZone.classList.add('drag'); });
+  upZone.addEventListener('dragleave', () => upZone.classList.remove('drag'));
+  upZone.addEventListener('drop', e => {
+    e.preventDefault(); upZone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) handlePDFUpload(e.dataTransfer.files[0]);
+  });
+}
+
+function handlePDFUpload(file) {
+  if (file.type !== 'application/pdf') { showToast('Solo se aceptan archivos PDF.', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    state.customPdfBytes = new Uint8Array(ev.target.result);
+    state.customPdfName  = file.name;
+    const nameEl = document.getElementById('uploadName');
+    nameEl.textContent = '✔ ' + file.name;
+    nameEl.style.display = 'block';
+    showToast('PDF cargado: ' + file.name, 'success');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderJsonBox() {
+  const box = document.getElementById('jsonBox');
+  // Pretty-print the config JSON with syntax highlighting
+  const raw = JSON.stringify(TRAMITES_CONFIG, null, 2);
+  box.innerHTML = syntaxHighlight(raw);
+}
+
+function syntaxHighlight(json) {
+  return json
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+      if (/^"/.test(m)) {
+        if (/:$/.test(m)) return `<span class="json-key">${m}</span>`;
+        return `<span class="json-str">${m}</span>`;
+      }
+      return `<span class="json-num">${m}</span>`;
+    });
+}
+
+function toggleJson() {
+  const box = document.getElementById('jsonBox');
+  const btn = document.getElementById('jsonToggleBtn');
+  box.classList.toggle('visible');
+  btn.textContent = box.classList.contains('visible') ? '{ } Ocultar JSON' : '{ } Ver JSON de configuración';
+}
+
+// ═══════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════
+function goStep(n) {
+  state.currentStep = n;
+
+  document.getElementById('panelStep1').style.display    = n === 1 ? '' : 'none';
+  document.getElementById('panelStep2').className = 'form-panel'     + (n === 2 ? ' visible' : '');
+  document.getElementById('panelStep3').className = 'preview-panel'  + (n === 3 ? ' visible' : '');
+  document.getElementById('panelStep4').className = 'download-panel' + (n === 4 ? ' visible' : '');
+
+  for (let i = 1; i <= 4; i++) {
+    const s = document.getElementById('step'+i);
+    s.className = 'step' + (i < n ? ' done' : '') + (i === n ? ' active' : '');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goStep2() {
+  if (!state.selectedTramite) { showToast('Por favor selecciona un tipo de trámite.', 'error'); return; }
+  buildForm(state.selectedTramite);
+  goStep(2);
+}
+
+function goStep3() {
+  if (!collectFormData()) return;
+  buildPreview();
+  goStep(3);
+}
+
+// ═══════════════════════════════════════════════════
+// FORM BUILDER
+// ═══════════════════════════════════════════════════
+function buildForm(tramiteId) {
+  const cfg = TRAMITES_CONFIG[tramiteId];
+  document.getElementById('formTitle').textContent = cfg.nombre;
+  document.getElementById('formSubtitle').innerHTML =
+    `Formulario para <strong style="color:var(--accent)">${cfg.entidad}</strong> — campos marcados con <span style="color:var(--accent)">*</span> son obligatorios`;
+
+  const container = document.getElementById('dynamicForm');
+  container.innerHTML = '';
+
+  cfg.campos.forEach(field => {
+    // Campos invisibles — se procesan automáticamente, no se muestran en el form
+    if (field.tipo === 'autoFecha' || field.tipo === 'fixedMarca') return;
+
+    if (field.tipo === 'divider') {
+      const hr = document.createElement('hr');
+      hr.className = 'section-divider span-2';
+      hr.innerHTML = `<span>${field.label}</span>`;
+      container.appendChild(hr);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'field-group' + (field.col === 'span2' ? ' span-2' : '');
+
+    const labelEl = document.createElement('label');
+    labelEl.innerHTML = field.label + (field.requerido ? '<span class="req">*</span>' : '');
+    wrap.appendChild(labelEl);
+
+    if (field.tipo === 'radio') {
+      const rg = document.createElement('div');
+      rg.className = 'radio-group';
+      rg.dataset.fieldId = field.id;
+      field.opciones.forEach(op => {
+        const opt = document.createElement('label');
+        opt.className = 'radio-opt' + (state.formData[field.id] === op.val ? ' checked' : '');
+        opt.dataset.val = op.val;
+        opt.innerHTML = `<input type="radio" name="${field.id}" value="${op.val}" /><div class="radio-dot"></div>${op.label}`;
+        opt.querySelector('input').addEventListener('change', () => {
+          rg.querySelectorAll('.radio-opt').forEach(o => o.classList.remove('checked'));
+          opt.classList.add('checked');
+        });
+        rg.appendChild(opt);
+      });
+      wrap.appendChild(rg);
+    } else if (field.tipo === 'textarea') {
+      const el = document.createElement('textarea');
+      el.id = 'field_' + field.id;
+      el.placeholder = field.placeholder || '';
+      el.value = state.formData[field.id] || '';
+      wrap.appendChild(el);
+    } else if (field.tipo === 'select') {
+      const el = document.createElement('select');
+      el.id = 'field_' + field.id;
+      const blank = document.createElement('option');
+      blank.value = ''; blank.textContent = '— Selecciona —';
+      el.appendChild(blank);
+      (field.opciones || []).forEach(op => {
+        const o = document.createElement('option');
+        o.value = op.val; o.textContent = op.label;
+        if (state.formData[field.id] === op.val) o.selected = true;
+        el.appendChild(o);
+      });
+      wrap.appendChild(el);
+    } else {
+      const el = document.createElement('input');
+      el.type  = field.tipo;
+      el.id    = 'field_' + field.id;
+      el.placeholder = field.placeholder || '';
+      el.value = state.formData[field.id] || '';
+      wrap.appendChild(el);
+    }
+
+    container.appendChild(wrap);
+  });
+}
+
+function collectFormData() {
+  const cfg = TRAMITES_CONFIG[state.selectedTramite];
+  const data = {};
+  let valid = true;
+
+  cfg.campos.forEach(field => {
+    if (field.tipo === 'divider' || field.tipo === 'autoFecha' || field.tipo === 'fixedMarca') return;
+
+    if (field.tipo === 'radio') {
+      const rg = document.querySelector(`.radio-group[data-field-id="${field.id}"]`);
+      const checked = rg ? rg.querySelector('input:checked') : null;
+      data[field.id] = checked ? checked.value : '';
+      if (field.requerido && !data[field.id]) { valid = false; markError(field.id); }
+    } else {
+      const el = document.getElementById('field_' + field.id);
+      data[field.id] = el ? el.value.trim() : '';
+      if (field.requerido && !data[field.id]) { valid = false; markError(field.id); }
+      else if (el) el.style.borderColor = '';
+    }
+  });
+
+  if (!valid) { showToast('Completa todos los campos obligatorios (*)', 'error'); return false; }
+  state.formData = data;
+  return true;
+}
+
+function markError(fieldId) {
+  const el = document.getElementById('field_' + fieldId);
+  if (el) { el.style.borderColor = 'var(--danger)'; el.style.boxShadow = '0 0 0 3px rgba(240,82,82,.12)'; }
+}
+
+// ═══════════════════════════════════════════════════
+// PREVIEW
+// ═══════════════════════════════════════════════════
+function buildPreview() {
+  const cfg = TRAMITES_CONFIG[state.selectedTramite];
+  document.getElementById('previewTitle').textContent = cfg.nombre;
+  document.getElementById('previewBadge').textContent = cfg.entidad;
+
+  const table = document.getElementById('previewTable');
+  table.innerHTML = '';
+  cfg.campos.forEach(field => {
+    if (field.tipo === 'divider' || field.tipo === 'autoFecha' || field.tipo === 'fixedMarca') return;
+    const val = state.formData[field.id];
+    if (!val && !field.requerido) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${field.label}</td><td>${val || '<em style="color:var(--muted)">—</em>'}</td>`;
+    table.appendChild(tr);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// PDF GENERATION
+// ═══════════════════════════════════════════════════
+async function generatePDF() {
+  showLoading('Generando PDF…');
+  try {
+    const cfg = TRAMITES_CONFIG[state.selectedTramite];
+    const { PDFDocument, rgb, StandardFonts } = PDFLib;
+
+    let pdfDoc;
+    let isCustom = false;
+
+    if (state.customPdfBytes) {
+      pdfDoc = await PDFDocument.load(state.customPdfBytes, { ignoreEncryption: true });
+      isCustom = true;
+    } else {
+      pdfDoc = await buildStyledPDF(cfg, PDFDocument, rgb, StandardFonts);
+    }
+
+    if (isCustom) {
+      const font     = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const pages    = pdfDoc.getPages();
+
+      // 1. Try AcroForm fields first
+      try {
+        const form = pdfDoc.getForm();
+        const fields = form.getFields();
+        if (fields.length > 0) {
+          fields.forEach(f => {
+            const name = f.getName().toLowerCase();
+            const match = Object.keys(state.formData).find(k =>
+              name.includes(k.toLowerCase()) || k.toLowerCase().includes(name)
+            );
+            if (match && state.formData[match]) {
+              try { f.setText(state.formData[match]); } catch(e) {}
+            }
+          });
+          try { form.flatten(); } catch(e) {}
+        }
+      } catch(e) {}
+
+      // 2. Coordinate injection — maneja todos los tipos de campo
+      const INK = rgb(0.05, 0.05, 0.1); // color de tinta (casi negro)
+
+      cfg.mapeo.forEach(m => {
+        const page = pages[m.pagina] !== undefined ? pages[m.pagina] : pages[pages.length - 1];
+        const fs   = m.fontSize || 10;
+
+        // ── autoFecha: inyecta la fecha del día automáticamente ──
+        if (m.tipo === 'autoFecha') {
+          page.drawText(fechaHoy(), { x:m.x, y:m.y, size:fs, font, color:INK });
+          return;
+        }
+
+        // ── fixedMarca: valor fijo siempre inyectado (ej. "CUSEZAR S.A." o "X") ──
+        if (m.tipo === 'fixedMarca') {
+          page.drawText(String(m.valor || 'X'), { x:m.x, y:m.y, size:fs, font, color:INK });
+          return;
+        }
+
+        // ── xCondicional: inyecta "X" en una de dos posiciones según el valor del campo ──
+        if (m.tipo === 'xCondicional') {
+          const val = state.formData[m.campoId];
+          if (!val) return;
+          // Si el valor coincide con la condición → posición principal (x,y)
+          // Si no → posición alternativa (xAlt, yAlt)
+          const usaPrincipal = (val === m.condicion);
+          page.drawText('X', {
+            x: usaPrincipal ? m.x : m.xAlt,
+            y: usaPrincipal ? m.y : m.yAlt,
+            size: fs, font, color: INK
+          });
+          return;
+        }
+
+        // ── campo normal: inyecta el valor del formulario ──
+        const val = state.formData[m.campoId];
+        if (!val) return;
+        page.drawText(String(val), {
+          x: m.x, y: m.y, size: fs, font, color: INK,
+          maxWidth: m.maxWidth || 280
+        });
+      });
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const url  = URL.createObjectURL(blob);
+
+    const dl = document.getElementById('downloadLink');
+    dl.href = url;
+    dl.download = (state.customPdfName
+      ? state.customPdfName.replace(/\.pdf$/i, '_diligenciado')
+      : cfg.pdfNombre.replace('.pdf','')
+    ) + '.pdf';
+
+    hideLoading();
+    goStep(4);
+    showToast('¡PDF generado con éxito!', 'success');
+  } catch(err) {
+    hideLoading();
+    console.error(err);
+    showToast('Error al generar el PDF: ' + err.message, 'error');
+  }
+}
+
+async function buildStyledPDF(cfg, PDFDocument, rgb, StandardFonts) {
+  const pdfDoc = await PDFDocument.create();
+  const font     = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  // Ensure at least 2 pages
+  pdfDoc.addPage([612, 792]);
+  pdfDoc.addPage([612, 792]);
+  const pages = pdfDoc.getPages();
+
+  const DARK  = rgb(0.059, 0.059, 0.075);
+  const GOLD  = rgb(0.91, 0.77, 0.28);
+  const MUTED = rgb(0.47, 0.50, 0.59);
+  const LIGHT = rgb(0.91, 0.92, 0.94);
+  const LINE  = rgb(0.16, 0.17, 0.22);
+
+  pages.forEach((page, pi) => {
+    const { width, height } = page.getSize();
+    // Background
+    page.drawRectangle({ x:0, y:0, width, height, color: rgb(0.97,0.97,0.98) });
+    // Header bar
+    page.drawRectangle({ x:0, y:height-56, width, height:56, color: DARK });
+    page.drawRectangle({ x:0, y:height-56, width, height:3, color: GOLD });
+    page.drawText('GestorDoc', { x:28, y:height-24, size:13, font:fontBold, color:GOLD });
+    page.drawText(cfg.entidad + ' — ' + cfg.nombre, { x:28, y:height-40, size:9, font, color:MUTED });
+    page.drawText('Pág. '+(pi+1)+' / '+pages.length, { x:width-70, y:height-33, size:8, font, color:MUTED });
+    // Footer
+    page.drawLine({ start:{x:28,y:36}, end:{x:width-28,y:36}, thickness:0.5, color:LINE });
+    page.drawText('Documento generado por GestorDoc · '+new Date().toLocaleDateString('es-CO'), { x:28, y:22, size:7, font, color:MUTED });
+  });
+
+  // Page 0: data table
+  const p0 = pages[0];
+  const { height: h0 } = p0.getSize();
+  let y = h0 - 80;
+  p0.drawText('Resumen del trámite', { x:28, y, size:15, font:fontBold, color:DARK });
+  y -= 28;
+
+  cfg.campos.forEach(field => {
+    if (field.tipo === 'divider') {
+      y -= 6;
+      p0.drawLine({ start:{x:28,y}, end:{x:584,y}, thickness:0.4, color:LINE });
+      p0.drawText(field.label.toUpperCase(), { x:28, y:y+4, size:7, font:fontBold, color:MUTED });
+      y -= 18;
+      return;
+    }
+    if (y < 50) return; // overflow guard
+    const val = state.formData[field.id] || '';
+    if (!val && !field.requerido) return;
+
+    // Row bg alternate
+    p0.drawRectangle({ x:26, y:y-3, width:560, height:16, color: rgb(0.95,0.95,0.97), opacity:0.5 });
+    p0.drawText(field.label, { x:30, y, size:8, font:fontBold, color:MUTED, maxWidth:200 });
+    p0.drawText(val || '—',  { x:240, y, size:9, font, color:DARK, maxWidth:340 });
+    y -= 18;
+  });
+
+  return pdfDoc;
+}
+
+function restart() {
+  state = { currentStep:1, selectedTramite:null, formData:{}, customPdfBytes:null, customPdfName:null };
+  document.querySelectorAll('.tramite-card').forEach(c => c.classList.remove('selected'));
+  const nameEl = document.getElementById('uploadName');
+  nameEl.style.display = 'none'; nameEl.textContent = '';
+  document.getElementById('pdfUpload').value = '';
+  goStep(1);
+}
+
+// ═══════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════
+function showLoading(msg='Procesando…') {
+  document.getElementById('loadingText').textContent = msg;
+  document.getElementById('loadingOverlay').classList.add('active');
+}
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('active');
+}
+function showToast(msg, type='info') {
+  const wrap = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
